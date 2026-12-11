@@ -1,15 +1,13 @@
-#!/usr/bin/env bash
-# Full experiment from scratch (about 4 hours on 2 cores). Retrains every model (overwrites results/models).
+#!/bin/sh
+# Everything from scratch: compile, train all learners (5 seeds), validate FL-SCAP's lambdas,
+# test all 13 controllers on 35 unseen traces with full FedAvg, statistics, tables, figures.
 set -e
 cd "$(dirname "$0")"
-python3 scripts/run_jobs.py jobs/train_main.txt 2
-python3 scripts/pipeline_after_training.py
-python3 scripts/obj1_reproduction.py
-python3 scripts/predictor_eval.py
-python3 scripts/dynamic_adaptation.py
-python3 scripts/run_jobs.py jobs/train_scal.txt 2
-python3 scripts/run_jobs.py jobs/eval_scal.txt 2
-python3 scripts/scalability.py
-python3 scripts/static_artifacts.py
-python3 scripts/analyze.py
-python3 scripts/build_report.py
+PY=${PY:-python3}
+cd java && rm -rf classes && mkdir classes && javac -d classes -cp "lib/*" src/org/flscap/*.java && jar cf lib/flscap-sim.jar -C classes . && cd ..
+$PY tests/test_nn_gradcheck.py
+$PY scripts/run_jobs.py jobs/train_main.txt 2
+$PY scripts/tune_lambda.py
+$PY -m flscap.runner eval --agent Static Greedy GA PSO DQN PPO COS-DQN OA-DQN OA-DQN+Pred FL-SCAP-noStress FL-SCAP-noUnc FL-SCAP-noSafe FL-SCAP --seeds 0 1 2 3 4 --out results/eval_main.csv
+$PY scripts/analyze.py results/eval_main.csv
+$PY scripts/obj1_reproduction.py
